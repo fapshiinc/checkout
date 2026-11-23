@@ -135,18 +135,22 @@ export async function submitMerchantSmsCode(
   }
 }
 
-/** Merchant MoMo payment status (polled while user approves on phone). */
+/**
+ * Merchant MoMo payment status (single-shot).
+ * Poll every ~5s from the client while the user approves on phone.
+ * Prefer this over `/merchantpay/status/:transId`, which long-polls on the server.
+ */
 export async function fetchMerchantPaymentStatus(
   transferId: string,
   environment: CheckoutApiEnvironment = "live"
 ): Promise<TransactionStatusResponse> {
   const apiBase = getMerchantApiBase(environment);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45 * 1000);
+  const timeout = setTimeout(() => controller.abort(), 15 * 1000);
 
   try {
     const response = await fetch(
-      `${apiBase}/merchantpay/status/${encodeURIComponent(transferId)}`,
+      `${apiBase}/merchant-pay-status/${encodeURIComponent(transferId)}`,
       {
         headers: { "Content-Type": "application/json" },
         cache: "no-store",

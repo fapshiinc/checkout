@@ -3,6 +3,7 @@ import {
   resolveCheckoutEnvFromRequest,
 } from "@/lib/checkout-api-environment";
 import { getCheckoutOrigin } from "@/lib/checkout-origin";
+import { payerIpHeaders } from "@/lib/payer-ip";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
       headers: {
         "Content-Type": "application/json",
         Origin: getCheckoutOrigin(),
+        ...payerIpHeaders(request),
       },
       body: JSON.stringify(body),
     });

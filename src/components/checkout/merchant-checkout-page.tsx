@@ -15,7 +15,6 @@ import {
 } from "@/lib/api";
 import type { CheckoutApiEnvironment } from "@/lib/checkout-api-environment";
 import { toPaymentPhone } from "@/lib/phone";
-import { CheckoutInlineAlert } from "@/components/checkout/checkout-inline-alert";
 import type { MerchantCheckoutSession } from "@/lib/types";
 import { merchantReceiptPagePath } from "@/lib/merchant-receipt";
 import { stashReceiptLogo } from "@/lib/receipt-logo-storage";
@@ -132,7 +131,7 @@ export function MerchantCheckoutPage({
       attempts += 1;
       const done = await pollStatus();
       if (done || attempts >= maxAttempts) {
-        if (!done && !cancelled) setPhase("failed");
+        if (!done && !cancelled) setPhase("unconfirmed");
         return;
       }
       timer = window.setTimeout(tick, 5000);
@@ -226,40 +225,37 @@ export function MerchantCheckoutPage({
   );
 
   return (
-    <>
-      {error ? (
-        <CheckoutInlineAlert message={error} onDismiss={() => setError(null)} />
-      ) : null}
-      <CheckoutExperience
-        appearance={appearance}
-        primaryColor={primaryColor}
-        environment={apiEnvironment}
-        amount={session.amount}
-        displayTitle={displayTitle}
-        message={appearance.message || session.message}
-        payerEmail={session.payerEmail}
-        payerName={session.payerName}
-        redirectUrl={merchantWebRedirect}
-        successRedirectUrl={successRedirect}
-        createdAt={session.createdAt}
-        phase={phase}
-        name={name}
-        email={email}
-        phone={phone}
-        smsCode={smsCode}
-        redirectCountdown={redirectCountdown}
-        pollWalletLabel={pollWallet}
-        onNameChange={setName}
-        onEmailChange={setEmail}
-        onPhoneChange={setPhone}
-        onSmsCodeChange={setSmsCode}
-        onPay={handlePay}
-        onCancel={resetFlow}
-        onSmsSubmit={handleSmsSubmit}
-        onReset={resetFlow}
-        receiptHref={receiptHref}
-        smsSubmitting={smsSubmitting}
-      />
-    </>
+    <CheckoutExperience
+      error={error}
+      appearance={appearance}
+      primaryColor={primaryColor}
+      environment={apiEnvironment}
+      amount={session.amount}
+      displayTitle={displayTitle}
+      message={appearance.message || session.message}
+      payerEmail={session.payerEmail}
+      payerName={session.payerName}
+      redirectUrl={merchantWebRedirect}
+      successRedirectUrl={successRedirect}
+      createdAt={session.createdAt}
+      phase={phase}
+      name={name}
+      email={email}
+      phone={phone}
+      smsCode={smsCode}
+      redirectCountdown={redirectCountdown}
+      pollWalletLabel={pollWallet}
+      onNameChange={setName}
+      onEmailChange={setEmail}
+      onPhoneChange={setPhone}
+      onSmsCodeChange={setSmsCode}
+      onPay={handlePay}
+      onCancel={resetFlow}
+      onSmsSubmit={handleSmsSubmit}
+      onReset={resetFlow}
+      onCheckAgain={() => setPhase("prompt")}
+      receiptHref={receiptHref}
+      smsSubmitting={smsSubmitting}
+    />
   );
 }

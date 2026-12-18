@@ -38,7 +38,7 @@ export function CheckoutLinkError({
       : t("linkUnavailableHelp");
 
   return (
-    <div className="checkout-shell flex flex-col bg-[#f6f7f9] px-4 pt-6 pb-4 text-[#1a1a1a]">
+    <div className="checkout-shell flex flex-col bg-surface px-4 pt-6 pb-4 text-ink">
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col">
         {webBack ? (
           <CheckoutBackLink
@@ -49,8 +49,8 @@ export function CheckoutLinkError({
         <div className="checkout-phase-enter mt-10 text-center">
           <CheckoutStatusIcon variant={paid ? "success" : "error"} />
           <h1 className="mt-4 text-xl font-semibold">{title}</h1>
-          <p className="mt-3 text-sm text-[#72747c]">{description}</p>
-          <p className="mt-2 text-sm text-[#8b8b95]">{help}</p>
+          <p className="mt-3 text-sm text-ink-soft">{description}</p>
+          <p className="mt-2 text-sm text-ink-soft">{help}</p>
           {webBack ? (
             <a
               href={webBack.href}

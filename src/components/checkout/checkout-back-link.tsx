@@ -8,7 +8,7 @@ export function CheckoutBackLink({
   return (
     <a
       href={href}
-      className="inline-flex min-w-0 max-w-[55%] items-center gap-1 text-sm font-semibold text-[#72747c] no-underline transition-colors hover:text-[#1a1a1a]"
+      className="inline-flex min-w-0 max-w-[55%] items-center gap-1 text-sm font-semibold text-ink-soft no-underline transition-colors hover:text-ink"
     >
       <svg
         aria-hidden

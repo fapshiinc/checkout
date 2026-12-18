@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 export function CheckoutStatusIcon({
   variant,
 }: {
-  variant: "success" | "error";
+  variant: "success" | "error" | "pending";
 }) {
   const isSuccess = variant === "success";
 
@@ -11,13 +11,22 @@ export function CheckoutStatusIcon({
     <div
       className={cn(
         "mx-auto flex h-11 w-11 items-center justify-center rounded-full",
-        isSuccess ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
+        isSuccess
+          ? "bg-[#1e7b4a] text-white"
+          : variant === "pending"
+            ? "bg-[#9a6700] text-white"
+            : "bg-danger text-white"
       )}
       aria-hidden
     >
       {isSuccess ? (
         <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      ) : variant === "pending" ? (
+        <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth={2.5}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5V12l3 2" />
         </svg>
       ) : (
         <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth={2.5}>

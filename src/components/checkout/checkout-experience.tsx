@@ -1,14 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckoutBackLink } from "@/components/checkout/checkout-back-link";
 import { CheckoutBrandHeader } from "@/components/checkout/checkout-brand-header";
 import { CheckoutFooter } from "@/components/checkout/checkout-footer";
+import { CheckoutInlineAlert } from "@/components/checkout/checkout-inline-alert";
+import { CheckoutLocaleToggle } from "@/components/checkout/checkout-locale-toggle";
 import { CheckoutPayButton } from "@/components/checkout/checkout-pay-button";
+import { CheckoutResultPage } from "@/components/checkout/checkout-result-page";
 import { CheckoutSandboxBanner } from "@/components/checkout/checkout-sandbox-banner";
 import { CheckoutStatusIcon } from "@/components/checkout/checkout-status-icon";
 import { formatCheckoutAmountValue } from "@/components/checkout/checkout-summary";
+import { CheckoutThankYou } from "@/components/checkout/checkout-thank-you";
 import { PaymentProviderBadge } from "@/components/payment-provider-badge";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -16,10 +20,7 @@ import {
   webBackUrlHost,
 } from "@/lib/checkout-back-url";
 import { checkoutPayButtonStyle } from "@/lib/checkout-button-style";
-import {
-  isCheckoutFormReady,
-  resolveCheckoutFormMode,
-} from "@/lib/checkout-form-mode";
+import { isCheckoutFormReady } from "@/lib/checkout-form-mode";
 import {
   formatCheckoutPhoneInput,
   getMobileMoneyProvider,
@@ -34,25 +35,25 @@ export type CheckoutPhase =
   | "sms"
   | "prompt"
   | "success"
-  | "failed";
+  | "failed"
+  /** Polling ended without an answer: the payment may still have gone through. */
+  | "unconfirmed";
 
 function formatAmountPlain(amount: number, locale: Locale): string {
-  return (
-    new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", {
-      maximumFractionDigits: 0,
-    }).format(amount) + " XAF"
-  );
+  return `${formatCheckoutAmountValue(amount, locale)} FCFA`;
 }
 
 function maskPhone(digits: string): string {
   if (digits.length >= 9) {
-    return `+237 ${digits.slice(0, 3)} ** ** ${digits.slice(-2)}`;
+    return `+237\u00a0${digits.slice(0, 3)}\u00a0••\u00a0••\u00a0${digits.slice(-2)}`;
   }
   return "+237 …";
 }
 
 function ussdCode(provider: "mtn" | "orange" | null): string {
-  return provider === "orange" ? "#150*50#" : "*126#";
+  if (provider === "orange") return "#150*50#";
+  if (provider === "mtn") return "*126#";
+  return "*126# (MTN) / #150*50# (Orange)";
 }
 
 export interface CheckoutExperienceProps {
@@ -71,6 +72,7 @@ export interface CheckoutExperienceProps {
   createdAt?: string;
   cardAllowed?: boolean;
   phase: CheckoutPhase;
+  error?: string | null;
   name: string;
   email: string;
   phone: string;
@@ -85,6 +87,7 @@ export interface CheckoutExperienceProps {
   onCancel: () => void;
   onSmsSubmit: () => void;
   onReset: () => void;
+  onCheckAgain?: () => void;
   receiptHref?: string | null;
   onPayWithCard?: () => void;
   cardLoading?: boolean;
@@ -108,6 +111,7 @@ export function CheckoutExperience({
   redirectUrl,
   successRedirectUrl,
   phase,
+  error,
   name,
   email,
   phone,
@@ -122,23 +126,25 @@ export function CheckoutExperience({
   onCancel,
   onSmsSubmit,
   onReset,
+  onCheckAgain,
   receiptHref,
   onPayWithCard,
   cardLoading,
   smsSubmitting = false,
   showLocaleToggle = true,
   previewMode = false,
-  embed = false,
 }: CheckoutExperienceProps) {
   const t = useTranslations("merchantCheckout");
-  const { locale: activeLocale, setLocale } = useLocale();
+  const { locale: activeLocale } = useLocale();
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const isSandbox = environment === "sandbox";
   const payButtonBg = appearance.primaryColor?.trim() ? primaryColor : "#111111";
   const payBtnStyle = checkoutPayButtonStyle(payButtonBg);
 
-  const formMode = resolveCheckoutFormMode({ payerEmail, payerName });
   const emailLocked = !!payerEmail?.trim();
   const nameLocked = !!payerName?.trim();
   const effectiveEmail = emailLocked ? payerEmail!.trim() : email.trim();
@@ -171,266 +177,246 @@ export function CheckoutExperience({
   const amountValue = formatCheckoutAmountValue(amount, activeLocale);
   const amountLabel = formatAmountPlain(amount, activeLocale);
 
-  const payLabel = ready
-    ? t("payNow")
-    : !emailTrimmed || !emailFormatOk
-      ? t("payEnterEmail")
-      : unknownNum
-        ? t("phoneUnknown")
-        : t("payEnterPhone");
-
-  const firstName =
-    effectiveName.split(/\s+/)[0] || (activeLocale === "fr" ? "à vous" : "friend");
-
-  const successReturnUrl = successRedirectUrl?.trim() || null;
-  const redirectHost = successReturnUrl
-    ? successReturnUrl.replace(/^https?:\/\//, "").split("/")[0]
-    : "";
-
   const webBack = parseWebBackUrl(redirectUrl);
-  const showMerchantBack = !!webBack && phase !== "success";
+  const showMerchantBack = !!webBack;
 
   useEffect(() => {
-    if (phase === "idle") {
-      phoneInputRef.current?.focus();
-    }
-  }, [phase]);
+    // Skip on touch screens: the keyboard would cover the amount.
+    if (phase !== "idle" || previewMode) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    (emailInputRef.current?.value === ""
+      ? emailInputRef
+      : phoneInputRef
+    ).current?.focus();
+  }, [phase, previewMode]);
 
-  const showSummary =
-    phase === "idle" || phase === "initiating" || phase === "sms";
+  const submitting = phase === "initiating";
+  const emailError =
+    !emailFormatOk && (showErrors || (emailTouched && !!emailTrimmed));
+  const phoneError = unknownNum || (showErrors && !provider);
+
+  const handleSubmit = () => {
+    if (previewMode || submitting) return;
+    if (ready) {
+      onPay();
+      return;
+    }
+    setShowErrors(true);
+    (emailFormatOk ? phoneInputRef : emailInputRef).current?.focus();
+  };
+
+  if (phase === "success") {
+    return (
+      <CheckoutResultPage sandbox={isSandbox}>
+        <CheckoutThankYou
+          amount={amount}
+          merchantName={displayTitle}
+          email={emailTrimmed}
+          receiptHref={receiptHref}
+          returnUrl={successRedirectUrl?.trim() || null}
+          countdown={redirectCountdown}
+          buttonStyle={payBtnStyle}
+        />
+      </CheckoutResultPage>
+    );
+  }
+
+  const localeToggle = showLocaleToggle ? <CheckoutLocaleToggle /> : null;
 
   return (
     <div
-      className="checkout-shell checkout-experience flex flex-col bg-[#f6f7f9] font-sans text-[#1a1a1a]"
+      className="checkout-experience flex min-h-[100dvh] flex-col bg-white font-sans text-ink"
       style={{ ["--checkout-primary" as string]: payButtonBg }}
     >
       {isSandbox ? <CheckoutSandboxBanner /> : null}
 
-      <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-4 pb-4 pt-4">
-        {showMerchantBack || showLocaleToggle ? (
-          <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
+        <aside className="bg-surface px-5 py-5 sm:px-8 lg:flex lg:justify-end lg:px-16 lg:py-14">
+          <div className="mx-auto flex w-full max-w-[400px] flex-col lg:mx-0">
             {showMerchantBack && webBack ? (
-              <CheckoutBackLink
-                href={webBack.href}
-                label={t("backTo", { host: webBackUrlHost(webBack) })}
-              />
-            ) : (
-              <span aria-hidden className="shrink-0" />
-            )}
-            {showLocaleToggle ? (
-              <div className="ml-auto inline-flex rounded-md border border-[#e5e7eb] bg-white p-0.5 text-xs font-semibold">
-                {(["en", "fr"] as const).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => setLocale(code)}
-                    className={cn(
-                      "rounded px-2.5 py-1 uppercase",
-                      activeLocale === code
-                        ? "bg-[#111] text-white"
-                        : "text-[#72747c]"
-                    )}
-                  >
-                    {code}
-                  </button>
-                ))}
+              <div className="mb-4">
+                <CheckoutBackLink
+                  href={webBack.href}
+                  label={t("backTo", { host: webBackUrlHost(webBack) })}
+                />
               </div>
             ) : null}
-          </div>
-        ) : null}
 
-        <div className="overflow-hidden rounded-xl border border-[#eef0f3] bg-white shadow-[0_8px_30px_rgba(0,0,0,0.06)]">
-          <CheckoutBrandHeader
-            displayTitle={displayTitle}
-            logoUrl={appearance.logo}
-            primaryColor={payButtonBg}
-            secureLabel={t("secureCheckout")}
-          />
-
-          {showSummary ? (
-            <div
-              className="border-b border-[#eef0f3] px-5 py-5 text-center"
-              style={{
-                background: `color-mix(in oklab, ${payButtonBg} 4%, white)`,
-              }}
-            >
-              <p className="text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2rem]">
-                <span className="text-base font-medium text-[#72747c]">FCFA </span>
-                {amountValue}
-              </p>
-              <p className="mt-2 text-sm text-[#72747c]">
-                {t("paymentTo", { name: displayTitle })}
-              </p>
-              {message?.trim() ? (
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-[#46505F]">
-                  {message.trim()}
-                </p>
-              ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <CheckoutBrandHeader
+                displayTitle={displayTitle}
+                logoUrl={appearance.logo}
+                primaryColor={payButtonBg}
+              />
+              <div className="lg:hidden">{localeToggle}</div>
             </div>
-          ) : null}
 
-          <div className="px-5 py-5">
-            {phase === "initiating" && (
-              <div className="checkout-phase-enter flex flex-col items-center gap-3 py-8 text-center">
-                <Spinner size="lg" className="text-[#72747c]" label={t("initiating")} />
-                <p className="text-sm font-semibold text-[#1a1a1a]">{t("initiating")}</p>
-                <p className="max-w-xs text-sm text-[#72747c]">
-                  {t("initiatingNote", {
-                    amount: amountLabel,
-                    phone: masked,
-                  })}
-                </p>
-              </div>
-            )}
+            <p className="mt-10 hidden text-[15px] text-ink-soft lg:block">
+              {t("paySummary", { name: displayTitle })}
+            </p>
+            <p className="mt-4 text-4xl font-semibold tracking-tight tabular-nums lg:mt-1 lg:text-[2.75rem]">
+              {amountValue}
+              <span className="ml-2 text-lg font-medium tracking-normal text-ink-soft">
+                FCFA
+              </span>
+            </p>
+            {message?.trim() ? (
+              <p className="mt-3 break-words text-sm leading-relaxed text-ink-soft">
+                {message.trim()}
+              </p>
+            ) : null}
 
-            {phase === "idle" && (
+            <div className="mt-auto hidden pt-12 lg:block">
+              <CheckoutFooter inline />
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex flex-1 flex-col px-5 py-6 sm:px-8 lg:px-16 lg:py-14">
+          <div className="mx-auto w-full max-w-[400px] flex-1 lg:mx-0">
+            <div className="mb-4 hidden justify-end lg:flex">{localeToggle}</div>
+
+            {(phase === "idle" || submitting) && (
               <form
-                className="space-y-4"
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (previewMode) return;
-                  if (ready) onPay();
+                  handleSubmit();
                 }}
               >
-                <Field label={t("emailLabel")}>
-                  <input
-                    type="email"
-                    placeholder={t("emailPh")}
-                    value={emailLocked ? effectiveEmail : email}
-                    onChange={(e) => onEmailChange(e.target.value)}
-                    className={cn(
-                      "checkout-field",
-                      emailLocked && "checkout-field--locked"
-                    )}
-                    autoComplete="email"
-                    readOnly={emailLocked}
-                    required
-                  />
-                  {emailLocked ? (
-                    <p className="mt-1.5 text-xs text-[#72747c]">
-                      {t("providedByMerchant")}
-                    </p>
-                  ) : null}
-                </Field>
+                <h1 className="text-xl font-semibold tracking-tight">{t("payHeading")}</h1>
 
-                <Field label={t("nameOptional")}>
-                  <input
-                    type="text"
-                    placeholder={t("namePh")}
-                    value={nameLocked ? effectiveName : name}
-                    onChange={(e) => onNameChange(e.target.value)}
-                    className={cn(
-                      "checkout-field",
-                      nameLocked && "checkout-field--locked"
-                    )}
-                    autoComplete="name"
-                    readOnly={nameLocked}
-                  />
-                  {nameLocked ? (
-                    <p className="mt-1.5 text-xs text-[#72747c]">
-                      {t("providedByMerchant")}
-                    </p>
-                  ) : null}
-                </Field>
-
-                <Field
-                  label={
-                    formMode === "phone_only"
-                      ? t("phoneOnlyLabel")
-                      : t("phoneLabel")
-                  }
+                <fieldset
+                  disabled={submitting}
+                  className="mt-6 min-w-0 space-y-5 transition-opacity disabled:opacity-60"
                 >
-                  <div
-                    className={cn(
-                      "checkout-phone-row flex h-11 overflow-hidden rounded-lg border bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]",
-                      unknownNum ? "border-[#eb6558]" : "border-[#d6d8dd]"
-                    )}
-                  >
-                    <span className="flex h-full items-center border-r border-[#d6d8dd] bg-[#fafbfc] px-3 text-sm font-semibold text-[#72747c]">
-                      +237
-                    </span>
-                    <input
-                      ref={phoneInputRef}
-                      type="tel"
-                      inputMode="numeric"
-                      placeholder="6xxxxxxxx"
-                      value={phone}
-                      onChange={(e) =>
-                        onPhoneChange(formatCheckoutPhoneInput(e.target.value))
-                      }
-                      className="min-w-0 flex-1 border-none bg-transparent px-3 text-base font-semibold tabular-nums outline-none"
-                      autoComplete="tel"
-                    />
-                    {provider ? (
-                      <span className="flex h-full items-center border-l border-[#eef0f3] bg-[#fafbfc] px-2">
-                        <PaymentProviderBadge provider={provider} size="sm" />
-                      </span>
-                    ) : null}
-                  </div>
-                  {unknownNum ? (
-                    <p className="mt-1.5 text-xs font-medium text-[#eb6558]">
-                      {t("phoneUnknown")}
-                    </p>
-                  ) : provider ? (
-                    <p className="mt-1.5 text-xs text-[#72747c]">
-                      {t("phoneDetected", { wallet: walletName })}
-                    </p>
-                  ) : phoneComplete ? null : (
-                    <p className="mt-1.5 text-xs leading-snug text-[#72747c]">
-                      {formMode === "phone_only"
-                        ? t("phoneOnlyHint")
-                        : t("phoneHint")}
-                    </p>
+                  {emailLocked ? (
+                    <ProvidedRow label={t("emailLabel")} value={effectiveEmail} />
+                  ) : (
+                    <Field
+                      id="checkout-email"
+                      label={t("emailLabel")}
+                      hint={t("emailHint")}
+                      error={emailError ? t("emailInvalid") : undefined}
+                    >
+                      <input
+                        ref={emailInputRef}
+                        id="checkout-email"
+                        type="email"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => onEmailChange(e.target.value)}
+                        onBlur={() => setEmailTouched(true)}
+                        className={cn(
+                          "checkout-field",
+                          emailError && "checkout-field--error"
+                        )}
+                        autoComplete="email"
+                        aria-required
+                        aria-invalid={emailError}
+                        aria-describedby="checkout-email-note"
+                      />
+                    </Field>
                   )}
-                </Field>
 
-                {onPayWithCard ? (
-                  <>
-                    <div className="flex items-center gap-3 py-1">
-                      <div className="h-px flex-1 bg-[#e8eaed]" />
-                      <span className="text-xs text-[#72747c]">OR</span>
-                      <div className="h-px flex-1 bg-[#e8eaed]" />
+                  <Field
+                    id="checkout-phone"
+                    label={t("phoneOnlyLabel")}
+                    hint={
+                      provider
+                        ? t("phoneDetected", { wallet: walletName })
+                        : t("phoneHint")
+                    }
+                    error={
+                      !phoneError
+                        ? undefined
+                        : unknownNum
+                          ? t("phoneUnknown")
+                          : t("phoneRequired")
+                    }
+                  >
+                    <div
+                      className={cn(
+                        "checkout-field flex items-center gap-2.5",
+                        phoneError && "checkout-field--error"
+                      )}
+                    >
+                      <span className="text-ink-soft">+237</span>
+                      <input
+                        ref={phoneInputRef}
+                        id="checkout-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        placeholder="6XXXXXXXX"
+                        value={phone}
+                        onChange={(e) =>
+                          onPhoneChange(formatCheckoutPhoneInput(e.target.value))
+                        }
+                        className="h-full min-w-0 flex-1 border-none bg-transparent tabular-nums outline-none placeholder:text-ink-faint"
+                        autoComplete="tel"
+                        aria-required
+                        aria-invalid={phoneError}
+                        aria-describedby="checkout-phone-note"
+                      />
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {(["mtn", "orange"] as const)
+                          .filter((p) => !provider || p === provider)
+                          .map((p) => (
+                            <PaymentProviderBadge key={p} provider={p} size="sm" />
+                          ))}
+                      </span>
                     </div>
+                  </Field>
+
+                  {nameLocked ? (
+                    <ProvidedRow label={t("namePh")} value={effectiveName} />
+                  ) : (
+                    <Field id="checkout-name" label={t("nameOptional")}>
+                      <input
+                        id="checkout-name"
+                        type="text"
+                        value={name}
+                        onChange={(e) => onNameChange(e.target.value)}
+                        className="checkout-field"
+                        autoComplete="name"
+                      />
+                    </Field>
+                  )}
+                </fieldset>
+
+                <div className="mt-7 space-y-3">
+                  {error ? <CheckoutInlineAlert message={error} /> : null}
+                  <CheckoutPayButton
+                    type="submit"
+                    loading={submitting}
+                    loadingLabel={t("initiating")}
+                    style={payBtnStyle}
+                  >
+                    {t("payAmount", { amount: amountLabel })}
+                  </CheckoutPayButton>
+                  {onPayWithCard ? (
                     <button
                       type="button"
                       onClick={() => {
-                        if (previewMode) return;
-                        onPayWithCard?.();
+                        if (!previewMode) onPayWithCard();
                       }}
                       disabled={
-                        previewMode ||
-                        cardLoading ||
-                        !emailFormatOk ||
-                        !emailTrimmed
+                        previewMode || submitting || cardLoading || !emailFormatOk
                       }
                       className="checkout-outline-btn w-full"
                     >
-                      {cardLoading ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Spinner size="sm" label="" />
-                          {t("payWithCard")}
-                        </span>
-                      ) : (
-                        t("payWithCard")
-                      )}
+                      {cardLoading ? <Spinner size="sm" label="" /> : null}
+                      {t("payWithCard")}
                     </button>
-                  </>
-                ) : null}
-
-                <CheckoutPayButton
-                  type="submit"
-                  disabled={!ready}
-                  style={payBtnStyle}
-                >
-                  {payLabel}
-                </CheckoutPayButton>
+                  ) : null}
+                </div>
               </form>
             )}
 
             {phase === "sms" && (
               <section className="checkout-phase-enter space-y-4">
                 <h2 className="text-lg font-semibold">{t("smsTitle")}</h2>
-                <p className="text-sm text-[#72747c]">
+                <p className="text-sm text-ink-soft">
                   {t("smsDesc", { phone: masked })}
                 </p>
                 <input
@@ -445,10 +431,11 @@ export function CheckoutExperience({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="cursor-pointer text-sm text-[#c10e0e] underline"
+                  className="cursor-pointer text-sm text-danger underline"
                 >
                   {t("cancel")}
                 </button>
+                {error ? <CheckoutInlineAlert message={error} /> : null}
                 <CheckoutPayButton
                   loading={smsSubmitting}
                   loadingLabel={t("smsSubmit")}
@@ -462,122 +449,118 @@ export function CheckoutExperience({
             )}
 
             {phase === "prompt" && (
-              <section className="checkout-phase-enter space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#72747c]">
-                  {t("awaiting")}
+              <section className="checkout-phase-enter">
+                <h1 className="text-xl font-semibold tracking-tight">{t("approveTitle")}</h1>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+                  {digits
+                    ? t("approveNote", { amount: amountLabel, phone: masked })
+                    : t("approveNoteNoPhone", { amount: amountLabel })}
                 </p>
-                <h2 className="text-lg font-semibold leading-snug">
-                  {t("promptHeading", { amount: amountLabel, phone: masked })}
-                </h2>
-                <ol className="list-decimal space-y-2 pl-5 text-sm text-[#46505F]">
-                  <li>{t("step1")}</li>
-                  <li>{t("ussdStep", { code: ussdCode(provider) })}</li>
-                  <li>{t("step3")}</li>
+                <ol className="mt-6 list-decimal space-y-3 pl-5 text-[15px] leading-relaxed marker:text-ink-soft">
+                  <li className="pl-1.5">{t("step1")}</li>
+                  <li className="pl-1.5">{t("step3")}</li>
                 </ol>
-                <div className="flex items-center gap-2 rounded-lg bg-[#f6f7f9] px-3 py-2.5 text-xs text-[#72747c]">
-                  <Spinner size="sm" label="" />
-                  {t("pollNote", { wallet: pollWalletLabel || walletName })}
-                </div>
-                <p className="text-center text-xs leading-relaxed text-[#72747c]">
-                  {t("pollAutoNote")}
+                <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+                  {t("ussdStep", { code: ussdCode(provider) })}
                 </p>
+                <div
+                  role="status"
+                  className="mt-7 flex items-start gap-3 rounded-[5px] bg-surface px-4 py-3.5 text-sm leading-relaxed"
+                >
+                  <span className="mt-1 shrink-0">
+                    <Spinner size="md" label="" />
+                  </span>
+                  <span>
+                    {t("pollNote", { wallet: pollWalletLabel || walletName })}
+                    <span className="block text-ink-soft">{t("pollAutoNote")}</span>
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="checkout-outline-btn w-full"
+                  className="mt-4 w-full cursor-pointer py-2.5 text-sm text-ink-soft hover:text-ink"
                 >
                   {t("cancel")}
                 </button>
               </section>
             )}
 
-            {phase === "success" && (
+            {phase === "unconfirmed" && (
               <section className="checkout-phase-enter space-y-4 text-center">
-                <CheckoutStatusIcon variant="success" />
-                <p className="text-base font-semibold text-emerald-700">
-                  {t("successful")}
+                <CheckoutStatusIcon variant="pending" />
+                <h1 className="text-xl font-semibold tracking-tight">{t("unconfirmedHeading")}</h1>
+                <p className="text-[15px] leading-relaxed text-ink-soft">
+                  {t("unconfirmedNote")}
                 </p>
-                <h2 className="text-xl font-semibold">
-                  {t("successHeading", { name: firstName })}
-                </h2>
-                <p className="text-sm text-[#72747c]">
-                  {t("successNote", {
-                    amount: amountLabel,
-                    merchant: displayTitle,
-                    email: emailTrimmed || "your email",
-                  })}
-                </p>
-                {receiptHref ? (
-                  <a
-                    href={receiptHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="checkout-receipt-link inline-block"
-                  >
-                    {t("downloadReceipt")}
-                  </a>
-                ) : null}
-                {successReturnUrl ? (
-                  <a
-                    href={successReturnUrl}
-                    className="checkout-pay-minimal block no-underline"
-                    style={payBtnStyle}
-                  >
-                    {redirectCountdown > 0
-                      ? t("returnMerchantCountdown", {
-                          seconds: redirectCountdown,
-                        })
-                      : t("returnMerchant")}
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onReset}
-                    className="checkout-outline-btn w-full"
-                  >
-                    {t("done")}
-                  </button>
-                )}
-                {successReturnUrl ? (
-                  <p className="text-xs text-[#8b8b95]">
-                    {t("redirectingTo", { host: redirectHost })}
-                  </p>
-                ) : null}
+                <CheckoutPayButton onClick={onCheckAgain} style={payBtnStyle}>
+                  {t("checkAgain")}
+                </CheckoutPayButton>
               </section>
             )}
 
             {phase === "failed" && (
               <section className="checkout-phase-enter space-y-4 text-center">
                 <CheckoutStatusIcon variant="error" />
-                <p className="text-sm font-semibold uppercase tracking-wide text-red-600">
-                  {t("failed")}
-                </p>
-                <h2 className="text-xl font-semibold">{t("failedHeading")}</h2>
-                <p className="text-sm text-[#72747c]">
+                <h1 className="text-xl font-semibold tracking-tight">{t("failedHeading")}</h1>
+                <p className="text-sm text-ink-soft">
                   {t("failNote", { phone: masked })}
                 </p>
-                <p className="text-sm text-[#72747c]">{t("failHelp")}</p>
+                <p className="text-sm text-ink-soft">{t("failHelp")}</p>
                 <CheckoutPayButton onClick={onReset} style={payBtnStyle}>
                   {t("tryAgain")}
                 </CheckoutPayButton>
               </section>
             )}
           </div>
-        </div>
+          <div className="mx-auto mt-10 flex w-full max-w-[400px] justify-center lg:hidden">
+            <CheckoutFooter inline />
+          </div>
+        </main>
       </div>
-
-      <CheckoutFooter />
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function ProvidedRow({ label, value }: { label: string; value: string }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-[#1a1a1a]">
+    <div>
+      <p className="text-sm font-medium text-ink-soft">{label}</p>
+      <p className="mt-1 break-words text-[15px] text-ink">{value}</p>
+    </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink-soft">
         {label}
-      </span>
+      </label>
       {children}
-    </label>
+      {error || hint ? (
+        <p
+          id={`${id}-note`}
+          aria-live="polite"
+          className={cn(
+            "mt-1.5 text-[13px] leading-snug",
+            error ? "text-danger" : "text-ink-soft"
+          )}
+        >
+          {error || hint}
+        </p>
+      ) : null}
+    </div>
   );
 }

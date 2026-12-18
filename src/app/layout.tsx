@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
 import { ThemeScript } from "@/components/theme-script";
 import "./globals.css";
@@ -23,7 +22,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`light ${GeistSans.variable} ${GeistMono.variable}`}
+      className={`light ${GeistSans.variable}`}
       suppressHydrationWarning
     >
       <head>

@@ -139,8 +139,12 @@ export async function fetchMerchantPaymentReceipt(
     transferId: id,
     status: String(data.status ?? ""),
     serviceName:
-      typeof data.serviceName === "string" ? data.serviceName : undefined,
-    amount: typeof data.amount === "number" ? data.amount : undefined,
+      [data.serviceName, data.vendorName, data.organisation].find(
+        (v): v is string => typeof v === "string" && !!v.trim()
+      ),
+    amount: [data.amount, data.total].find(
+      (v): v is number => typeof v === "number"
+    ),
     payerName:
       typeof data.payerName === "string"
         ? data.payerName

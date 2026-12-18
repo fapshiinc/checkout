@@ -5,50 +5,38 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function CheckoutPageSkeleton() {
   return (
     <div
-      className="checkout-shell checkout-root flex flex-col bg-[#f6f7f9] text-[#1a1a1a]"
+      className="checkout-root flex min-h-[100dvh] flex-col bg-white text-ink lg:grid lg:grid-cols-2"
       aria-busy
       aria-label="Loading checkout"
     >
-      <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-4 pb-4 pt-4">
-        <div className="mb-3 flex justify-end">
-          <Skeleton className="h-7 w-[4.5rem] rounded-md" />
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-[#eef0f3] bg-white shadow-[0_8px_30px_rgba(0,0,0,0.06)]">
-          <div className="flex items-center gap-3 border-b border-[#eef0f3] bg-[#fafbfc] px-5 py-3.5">
+      <div className="bg-surface px-5 py-5 sm:px-8 lg:flex lg:justify-end lg:px-16 lg:py-14">
+        <div className="mx-auto flex w-full max-w-[400px] flex-col lg:mx-0">
+          <div className="flex items-center gap-3">
             <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-[9rem] max-w-full" />
-              <Skeleton className="h-3 w-[6.5rem]" />
-            </div>
+            <Skeleton className="h-4 w-36" />
           </div>
-
-          <div className="border-b border-[#eef0f3] bg-[#fafbfc] px-5 py-5">
-            <Skeleton className="mx-auto h-9 w-[10rem]" />
-            <Skeleton className="mx-auto mt-3 h-4 w-[12rem]" />
-            <Skeleton className="mx-auto mt-3 h-3 w-[5.5rem]" />
-          </div>
-
-          <div className="space-y-4 px-5 py-5">
-            <div>
-              <Skeleton className="mb-1.5 h-4 w-36" />
-              <Skeleton className="h-12 w-full rounded-lg" />
-              <Skeleton className="mt-1.5 h-3 w-[14rem]" />
-            </div>
-            <div>
-              <Skeleton className="mb-1.5 h-4 w-24" />
-              <Skeleton className="h-11 w-full rounded-lg" />
-            </div>
-            <div>
-              <Skeleton className="mb-1.5 h-4 w-28" />
-              <Skeleton className="h-11 w-full rounded-lg" />
-            </div>
-            <Skeleton className="h-[3.25rem] w-full rounded-lg" />
+          <Skeleton className="mt-11 hidden h-4 w-28 lg:block" />
+          <Skeleton className="mt-5 h-9 w-44 lg:mt-3" />
+          <div className="mt-auto hidden pt-12 lg:block">
+            <CheckoutFooter inline />
           </div>
         </div>
       </div>
-
-      <CheckoutFooter />
+      <div className="flex flex-1 flex-col px-5 py-6 sm:px-8 lg:px-16 lg:py-14">
+        <div className="mx-auto w-full max-w-[400px] flex-1 lg:mx-0">
+          <Skeleton className="h-6 w-52 lg:mt-11" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="mt-6">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="mt-2 h-12 w-full rounded-lg" />
+            </div>
+          ))}
+          <Skeleton className="mt-8 h-12 w-full rounded-lg" />
+        </div>
+        <div className="mx-auto mt-10 flex w-full max-w-[400px] justify-center lg:hidden">
+          <CheckoutFooter inline />
+        </div>
+      </div>
     </div>
   );
 }

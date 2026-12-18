@@ -11,6 +11,7 @@ import {
   fetchMerchantPaymentStatus,
   payMerchantWithMomo,
   submitMerchantSmsCode,
+  TooManyAttemptsError,
 } from "@/lib/api";
 import type { CheckoutApiEnvironment } from "@/lib/checkout-api-environment";
 import { toPaymentPhone } from "@/lib/phone";
@@ -190,6 +191,10 @@ export function MerchantCheckoutPage({
       setPhase("prompt");
     } catch (err) {
       setPhase("idle");
+      if (err instanceof TooManyAttemptsError) {
+        setError(t("tooManyAttempts"));
+        return;
+      }
       setError(err instanceof Error ? err.message : "Payment failed");
     }
   };

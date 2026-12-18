@@ -87,6 +87,9 @@ export async function fetchMerchantCheckoutSession(
   };
 }
 
+/** Backend refused the payment (HTTP 429): too many attempts. */
+export class TooManyAttemptsError extends Error {}
+
 export async function payMerchantWithMomo(
   payload: MerchantPayMomoPayload,
   environment: CheckoutApiEnvironment = "live"
@@ -107,6 +110,10 @@ export async function payMerchantWithMomo(
   const data = (await response.json().catch(() => ({}))) as MerchantPayMomoResponse & {
     message?: string;
   };
+
+  if (response.status === 429) {
+    throw new TooManyAttemptsError(data.message || "Too many payment attempts");
+  }
 
   if (!response.ok) {
     throw new Error(data.message || `Payment failed (${response.status})`);

@@ -99,6 +99,7 @@
     "timeout": "Payment timed out. If you approved on your phone, check your SMS or try again."
   },
   "merchantCheckout": {
+    "tooManyAttempts": "Too many payment attempts. This payment was not started. Please wait at least 15 minutes, then try again.",
     "sandbox": "Sandbox mode",
     "sandboxNote": "No real money moves. Test numbers only.",
     "sandboxTestNumbersDocs": "View sandbox test numbers in the docs",

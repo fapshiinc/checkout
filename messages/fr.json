@@ -99,6 +99,7 @@
     "timeout": "Délai dépassé. Si vous avez approuvé sur votre téléphone, vérifiez vos SMS ou réessayez."
   },
   "merchantCheckout": {
+    "tooManyAttempts": "Trop de tentatives de paiement. Ce paiement n'a pas été lancé. Veuillez patienter au moins 15 minutes, puis réessayer.",
     "sandbox": "Mode test",
     "sandboxNote": "Aucun argent réel. Numéros de test uniquement.",
     "sandboxTestNumbersDocs": "Voir les numéros de test dans la documentation",

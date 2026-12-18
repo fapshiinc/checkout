@@ -14,14 +14,14 @@ export function formatCheckoutPhoneInput(raw: string): string {
   return normalizeCameroonPhone(raw);
 }
 
-export function isMTNPhone(p: string | number): boolean {
-  if (p === "" || p === null || p === undefined) return false;
-  return /^[6](7[\d]{7}|(5[0-4]|8[0-3])[\d]{6})$/.test(String(p));
+export function isMTNPhone(p: unknown): boolean {
+  if (!p || typeof p !== "string") return false;
+  return /^[6](7[\d]{7}|(5[0-4]|8[0-3])[\d]{6})$/.test(p);
 }
 
-export function isOrangePhone(p: string | number): boolean {
-  if (p === "" || p === null || p === undefined) return false;
-  return /^[6](9[\d]{7}|(8[6-9]|5[5-9])[\d]{6}|40[\d]{6})$/.test(String(p));
+export function isOrangePhone(p: unknown): boolean {
+  if (!p || typeof p !== "string") return false;
+  return /^[6](9[\d]{7}|(8[6-9]|5[5-9])[\d]{6}|4[0-2][\d]{6})$/.test(p);
 }
 
 export function getMobileMoneyProvider(

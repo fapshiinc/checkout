@@ -3,28 +3,25 @@ import type { CheckoutApiEnvironment } from "@/lib/checkout-api-environment";
 import {
   buildReceiptPageMetadata,
   receiptMetaFromTransferId,
-  receiptPaidOnForMeta,
 } from "@/lib/receipt-metadata";
-import {
-  fetchMerchantPaymentReceipt,
-  normalizeReceiptMerchantHint,
-} from "@/lib/merchant-receipt";
-import { formatAmount } from "@/lib/utils";
+import { fetchMerchantPaymentReceipt } from "@/lib/merchant-receipt";
+import { formatCheckoutAmountValue } from "@/components/checkout/checkout-summary";
+import { formatReceiptPaidDate } from "@/lib/receipt-format";
 
 export async function generateReceiptMetadata({
   transferId,
   environment,
-  merchantHint,
 }: {
   transferId: string;
   environment: CheckoutApiEnvironment;
-  merchantHint?: string | null;
 }): Promise<Metadata> {
   const { receiptNumber } = receiptMetaFromTransferId(transferId);
-  const receipt = await fetchMerchantPaymentReceipt(transferId, environment);
+  const receipt = await fetchMerchantPaymentReceipt(
+    transferId,
+    environment
+  ).catch(() => null);
   const merchantName =
     receipt?.serviceName?.trim() ||
-    normalizeReceiptMerchantHint(merchantHint) ||
     "Merchant";
 
   if (!receipt || receipt.status !== "SUCCESSFUL") {
@@ -35,12 +32,11 @@ export async function generateReceiptMetadata({
     });
   }
 
-  const paidOn = receiptPaidOnForMeta(
-    receipt.dateConfirmed,
-    receipt.dateInitiated
-  );
+  const paidOn = formatReceiptPaidDate(receipt.paidAt, "en");
   const amountLabel =
-    receipt.amount != null ? formatAmount(receipt.amount, "en") : undefined;
+    receipt.amount != null
+      ? `${formatCheckoutAmountValue(receipt.amount, "en")} FCFA`
+      : undefined;
 
   return buildReceiptPageMetadata({
     merchantName,

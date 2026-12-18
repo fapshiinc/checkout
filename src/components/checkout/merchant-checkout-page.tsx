@@ -20,6 +20,7 @@ import { merchantReceiptPagePath } from "@/lib/merchant-receipt";
 import { stashReceiptLogo } from "@/lib/receipt-logo-storage";
 import { resolveMerchantSuccessRedirect } from "@/lib/merchant-redirect";
 import { useTranslations } from "@/lib/translations";
+import { resolveImageUrl } from "@/lib/utils";
 
 function initialPhase(status: string): CheckoutPhase {
   if (status === "PENDING") return "prompt";
@@ -147,7 +148,7 @@ export function MerchantCheckoutPage({
 
   useEffect(() => {
     if (phase === "success" && checkoutLogo) {
-      stashReceiptLogo(session.transferId, checkoutLogo);
+      stashReceiptLogo(session.transferId, resolveImageUrl(checkoutLogo));
     }
   }, [phase, checkoutLogo, session.transferId]);
 
@@ -217,11 +218,7 @@ export function MerchantCheckoutPage({
 
   const receiptHref = merchantReceiptPagePath(
     session.transferId,
-    apiEnvironment,
-    {
-      logo: checkoutLogo,
-      merchantName: displayTitle,
-    }
+    apiEnvironment
   );
 
   return (

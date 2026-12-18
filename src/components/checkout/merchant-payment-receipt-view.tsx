@@ -1,14 +1,17 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { CheckoutInlineAlert } from "@/components/checkout/checkout-inline-alert";
+import { CheckoutPayButton } from "@/components/checkout/checkout-pay-button";
+import { formatCheckoutAmountValue } from "@/components/checkout/checkout-summary";
+import { ReceiptDocumentTitle } from "@/components/checkout/receipt-document-title";
 import type { MerchantPaymentReceipt } from "@/lib/merchant-receipt";
 import {
   formatReceiptNumber,
   formatReceiptPaidDate,
 } from "@/lib/receipt-format";
+import { readStashedReceiptLogo } from "@/lib/receipt-logo-storage";
 import { useLocale, useTranslations } from "@/lib/translations";
-import { ReceiptDocumentTitle } from "@/components/checkout/receipt-document-title";
-import { formatAmount } from "@/lib/utils";
-import Image from "next/image";
 
 export function MerchantPaymentReceiptView({
   receipt,
@@ -17,145 +20,116 @@ export function MerchantPaymentReceiptView({
 }) {
   const t = useTranslations("merchantCheckout");
   const { locale } = useLocale();
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
 
-  const amountDisplay =
-    receipt.amount != null ? formatAmount(receipt.amount, locale) : "—";
-  const paidOn =
-    formatReceiptPaidDate(receipt.dateConfirmed, locale) ??
-    formatReceiptPaidDate(receipt.dateInitiated, locale);
-  const receiptNumber = formatReceiptNumber(receipt.transferId);
-  const merchantName =
-    receipt.serviceName?.trim() || t("receiptMerchantFallback");
+  useEffect(() => {
+    setLogoUrl(readStashedReceiptLogo(receipt.transferId));
+  }, [receipt.transferId]);
 
-  const detailRows: { label: string; value: string }[] = [
-    { label: t("receiptNumberLabel"), value: receiptNumber },
+  const merchantName = receipt.serviceName || t("receiptMerchantFallback");
+  const amount =
+    receipt.amount != null
+      ? `${formatCheckoutAmountValue(receipt.amount, locale)} FCFA`
+      : "—";
+  const date = formatReceiptPaidDate(receipt.paidAt, locale);
+  const paidOn = date ? t("receiptPaidOnDate", { date }) : undefined;
+
+  const medium = receipt.medium?.toLowerCase();
+  const method =
+    medium === "mobile money"
+      ? t("walletMtn")
+      : medium === "orange money"
+        ? t("walletOrange")
+        : receipt.medium;
+
+  const rows = [
+    { label: t("receiptPaidBy"), value: receipt.payerName },
+    { label: t("receiptEmail"), value: receipt.email },
+    { label: t("receiptMedium"), value: method },
     { label: t("receiptTransferId"), value: receipt.transferId },
-  ];
-  if (paidOn) {
-    detailRows.push({ label: t("receiptPaidOn"), value: paidOn });
-  }
-  if (receipt.medium) {
-    detailRows.push({ label: t("receiptMedium"), value: receipt.medium });
-  }
-  if (receipt.payerName) {
-    detailRows.push({ label: t("receiptPaidBy"), value: receipt.payerName });
-  }
-  if (receipt.email) {
-    detailRows.push({ label: t("receiptEmail"), value: receipt.email });
-  }
+  ].filter((row): row is { label: string; value: string } => !!row.value);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    setDownloadFailed(false);
+    try {
+      const { downloadReceiptPdf } = await import("@/lib/receipt-pdf");
+      await downloadReceiptPdf({
+        fileName: `${t("receiptFileName")}-${receipt.transferId}.pdf`,
+        title: `${t("receiptPageTitle")} · ${merchantName}`,
+        merchantName,
+        logoUrl,
+        amount,
+        paidOn,
+        rows,
+        footer: `${t("footerPoweredBy")} Fapshi`,
+      });
+    } catch {
+      setDownloadFailed(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
-    <div className="merchant-receipt">
+    <article>
       <ReceiptDocumentTitle
         merchantName={merchantName}
-        receiptNumber={receiptNumber}
+        receiptNumber={formatReceiptNumber(receipt.transferId)}
       />
-      <div className="merchant-receipt__actions no-print">
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoUrl}
+          alt=""
+          className="mb-3 h-10 max-w-[160px] object-contain object-left"
+          onError={() => setLogoUrl(null)}
+        />
+      ) : null}
+      <h1 className="break-words text-[15px] font-semibold">
+        <span className="sr-only">{t("receiptPageTitle")}: </span>
+        {merchantName}
+      </h1>
+      <p className="mt-6 text-[2.75rem] font-semibold leading-tight tracking-tight tabular-nums">
+        {amount}
+      </p>
+      {paidOn ? (
+        <p className="mt-1 text-[15px] text-ink-soft">{paidOn}</p>
+      ) : null}
+
+      <dl className="mt-8 border-b border-line text-[15px]">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex justify-between gap-6 border-t border-line py-3"
+          >
+            <dt className="shrink-0 text-ink-soft">{row.label}</dt>
+            <dd className="min-w-0 break-words text-right">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="no-print mt-8 space-y-3">
+        {downloadFailed ? (
+          <CheckoutInlineAlert message={t("receiptDownloadFailed")} />
+        ) : null}
+        <CheckoutPayButton
+          onClick={handleDownload}
+          loading={downloading}
+          loadingLabel={t("receiptPreparing")}
+        >
+          {t("receiptDownloadPdf")}
+        </CheckoutPayButton>
         <button
           type="button"
-          className="merchant-receipt__print"
           onClick={() => window.print()}
+          className="w-full cursor-pointer py-2.5 text-sm text-ink-soft hover:text-ink"
         >
-          {t("printReceipt")}
+          {t("receiptPrint")}
         </button>
       </div>
-
-      <article
-        className="merchant-receipt__sheet"
-        aria-label={t("receiptSheetLabel", {
-          number: receiptNumber,
-          merchant: merchantName,
-        })}
-      >
-        <header className="merchant-receipt__header">
-          <div className="merchant-receipt__title-row">
-            <div>
-              <h1 className="merchant-receipt__title">{t("receiptPageTitle")}</h1>
-              <p className="merchant-receipt__subtitle">
-                {receiptNumber} · {merchantName}
-              </p>
-            </div>
-            <Image
-              src="/logos/logoBlack.svg"
-              alt="Fapshi"
-              width={88}
-              height={20}
-              className="merchant-receipt__logo"
-              priority
-            />
-          </div>
-
-          <div className="merchant-receipt__parties">
-            <div>
-              <h2 className="merchant-receipt__party-heading">
-                {t("receiptFromHeading")}
-              </h2>
-              <p className="merchant-receipt__party-name">{merchantName}</p>
-            </div>
-            <div>
-              <h2 className="merchant-receipt__party-heading">
-                {t("receiptBillToHeading")}
-              </h2>
-              {receipt.payerName ? (
-                <p className="merchant-receipt__party-name">
-                  {receipt.payerName}
-                </p>
-              ) : null}
-              {receipt.email ? (
-                <p className="merchant-receipt__party-line">{receipt.email}</p>
-              ) : null}
-              {!receipt.payerName && !receipt.email ? (
-                <p className="merchant-receipt__party-line">—</p>
-              ) : null}
-            </div>
-          </div>
-        </header>
-
-        <div className="merchant-receipt__summary">
-          <div className="merchant-receipt__summary-main">
-            {paidOn ? (
-              <p className="merchant-receipt__headline">
-                {t("receiptPaidHeadline", {
-                  amount: amountDisplay,
-                  date: paidOn,
-                })}
-              </p>
-            ) : (
-              <p className="merchant-receipt__summary-amount">
-                {amountDisplay}
-              </p>
-            )}
-            <p className="merchant-receipt__summary-merchant">
-              {t("receiptPaidTo", { merchant: merchantName })}
-            </p>
-          </div>
-          <span className="merchant-receipt__status">
-            {t("receiptStatusPaid")}
-          </span>
-        </div>
-
-        <section className="merchant-receipt__details">
-          <h2 className="merchant-receipt__details-title">
-            {t("receiptHeading")}
-          </h2>
-          <dl className="merchant-receipt__details-list">
-            {detailRows.map((row) => (
-              <div key={row.label}>
-                <dt>{row.label}</dt>
-                <dd>{row.value}</dd>
-              </div>
-            ))}
-            <div className="merchant-receipt__details-total">
-              <dt>{t("receiptTotal")}</dt>
-              <dd>{amountDisplay}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <footer className="merchant-receipt__footnote">
-          <p>{t("receiptFootnote", { merchant: merchantName })}</p>
-        </footer>
-      </article>
-    </div>
+    </article>
   );
 }

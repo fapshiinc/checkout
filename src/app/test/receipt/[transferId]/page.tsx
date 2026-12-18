@@ -2,37 +2,14 @@ import { generateReceiptMetadata } from "@/lib/generate-receipt-metadata";
 import { MerchantReceiptRoute } from "@/lib/merchant-receipt-route";
 import type { Metadata } from "next";
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ transferId: string }>;
-  searchParams: Promise<{ merchant?: string }>;
-}): Promise<Metadata> {
+type Props = { params: Promise<{ transferId: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { transferId } = await params;
-  const { merchant } = await searchParams;
-  return generateReceiptMetadata({
-    transferId,
-    environment: "sandbox",
-    merchantHint: merchant,
-  });
+  return generateReceiptMetadata({ transferId, environment: "sandbox" });
 }
 
-export default async function SandboxMerchantReceiptPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ transferId: string }>;
-  searchParams: Promise<{ logo?: string; merchant?: string }>;
-}) {
+export default async function SandboxMerchantReceiptPage({ params }: Props) {
   const { transferId } = await params;
-  const { logo, merchant } = await searchParams;
-  return (
-    <MerchantReceiptRoute
-      transferId={transferId}
-      environment="sandbox"
-      logoHint={logo}
-      merchantHint={merchant}
-    />
-  );
+  return <MerchantReceiptRoute transferId={transferId} environment="sandbox" />;
 }

@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import {
-  formatReceiptNumber,
-  formatReceiptPaidDate,
-} from "@/lib/receipt-format";
+import { formatReceiptNumber } from "@/lib/receipt-format";
 
 export function receiptDocumentTitle(input: {
   merchantName: string;
@@ -73,14 +70,4 @@ export function receiptMetaFromTransferId(transferId: string): {
   receiptNumber: string;
 } {
   return { receiptNumber: formatReceiptNumber(transferId) };
-}
-
-export function receiptPaidOnForMeta(
-  dateConfirmed?: string,
-  dateInitiated?: string
-): string | undefined {
-  return (
-    formatReceiptPaidDate(dateConfirmed, "en") ??
-    formatReceiptPaidDate(dateInitiated, "en")
-  );
 }

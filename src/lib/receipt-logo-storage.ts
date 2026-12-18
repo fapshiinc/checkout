@@ -1,24 +1,23 @@
 const RECEIPT_LOGO_KEY_PREFIX = "checkout-receipt-logo:";
 
-export function stashReceiptLogo(transferId: string, logo: string | undefined) {
-  if (typeof window === "undefined" || !logo?.trim()) return;
+/**
+ * Remember the merchant logo for the receipt, which opens in a new tab. The
+ * backend's receipt data has no logo, and taking one from the URL would let
+ * anyone put their own image on a genuine receipt.
+ */
+export function stashReceiptLogo(transferId: string, logo: string | null) {
+  if (!logo) return;
   try {
-    sessionStorage.setItem(
-      `${RECEIPT_LOGO_KEY_PREFIX}${transferId}`,
-      logo.trim()
-    );
+    localStorage.setItem(`${RECEIPT_LOGO_KEY_PREFIX}${transferId}`, logo);
   } catch {
     /* ignore quota / private mode */
   }
 }
 
-export function readStashedReceiptLogo(
-  transferId: string
-): string | undefined {
-  if (typeof window === "undefined") return undefined;
+export function readStashedReceiptLogo(transferId: string): string | null {
   try {
-    return sessionStorage.getItem(`${RECEIPT_LOGO_KEY_PREFIX}${transferId}`) ?? undefined;
+    return localStorage.getItem(`${RECEIPT_LOGO_KEY_PREFIX}${transferId}`);
   } catch {
-    return undefined;
+    return null;
   }
 }

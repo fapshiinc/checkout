@@ -230,33 +230,6 @@ body {
   padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
 }
 
-/**
- * Receipt / short document pages — reserve footer clearance on main only so
- * a tall page does not leave a gray band below the fixed footer when scrolled.
- */
-html:has(.checkout-shell--document),
-html:has(.checkout-shell--document) body {
-  min-height: 0;
-  height: auto;
-}
-
-.checkout-shell--document {
-  padding-bottom: 0;
-}
-
-.checkout-shell--document .checkout-main {
-  padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
-}
-
-.checkout-shell--receipt .checkout-main {
-  padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
-}
-
-html:has(.checkout-shell--receipt),
-html:has(.checkout-shell--receipt) body {
-  overflow-x: hidden;
-}
-
 .checkout-footer {
   @apply fixed bottom-0 left-0 right-0 z-20 w-full border-t border-[#f3f4f6] bg-white/95 backdrop-blur-sm;
   padding-top: 0.75rem;
@@ -271,134 +244,20 @@ html:has(.checkout-shell--receipt) body {
   @apply text-sm font-medium text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-current;
 }
 
-.merchant-receipt {
-  @apply flex min-w-0 flex-col gap-5 pb-2;
-}
-
-.merchant-receipt__actions {
-  @apply flex justify-end;
-}
-
-.merchant-receipt__print {
-  cursor: pointer;
-  @apply rounded-md border border-[#e5e7eb] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1a1a1a] transition-colors hover:bg-[#f9fafb];
-}
-
-.merchant-receipt__sheet {
-  @apply overflow-hidden rounded-xl bg-white text-[#1a1a1a] shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.04)];
-}
-
-.merchant-receipt__header {
-  @apply border-b border-[#eef0f3] px-6 py-6 sm:px-8;
-}
-
-.merchant-receipt__title-row {
-  @apply flex items-start justify-between gap-4;
-}
-
-.merchant-receipt__title {
-  @apply text-2xl font-semibold leading-tight tracking-tight text-[#0a0a0a];
-}
-
-.merchant-receipt__subtitle {
-  @apply mt-1 text-sm font-medium text-[#72747c];
-}
-
-.merchant-receipt__logo {
-  @apply mt-1 h-5 w-auto shrink-0;
-}
-
-.merchant-receipt__parties {
-  @apply mt-8 grid gap-6 sm:grid-cols-2 sm:gap-10;
-}
-
-.merchant-receipt__party-heading {
-  @apply text-sm font-semibold text-[#0a0a0a];
-}
-
-.merchant-receipt__party-name {
-  @apply mt-2 text-sm font-medium text-[#1a1a1a];
-}
-
-.merchant-receipt__party-line {
-  @apply mt-1 text-sm leading-relaxed text-[#4b5563];
-}
-
-.merchant-receipt__summary {
-  @apply flex flex-wrap items-start justify-between gap-4 border-b border-[#eef0f3] px-6 py-6 sm:px-8;
-}
-
-.merchant-receipt__headline {
-  @apply text-sm font-semibold leading-snug tracking-tight text-[#0a0a0a] sm:text-base;
-}
-
-.merchant-receipt__summary-amount {
-  @apply text-3xl font-semibold tabular-nums tracking-tight text-[#0a0a0a];
-}
-
-.merchant-receipt__summary-merchant {
-  @apply mt-2 text-sm text-[#72747c];
-}
-
-.merchant-receipt__status {
-  @apply shrink-0 rounded-full border border-[#d1d5db] bg-[#f3f4f6] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#46505F];
-}
-
-.merchant-receipt__details {
-  @apply px-6 py-6 sm:px-8;
-}
-
-.merchant-receipt__details-title {
-  @apply text-xs font-semibold uppercase tracking-wide text-[#46505F];
-}
-
-.merchant-receipt__details-list {
-  @apply mt-4 space-y-3 border-t border-[#eef0f3] pt-4 text-sm;
-}
-
-.merchant-receipt__details-list div {
-  @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1;
-}
-
-.merchant-receipt__details-list dt {
-  @apply font-medium text-[#374151];
-}
-
-.merchant-receipt__details-list dd {
-  @apply max-w-[65%] break-all text-right font-semibold text-[#0a0a0a];
-}
-
-.merchant-receipt__details-total {
-  @apply border-t border-[#eef0f3] pt-3 !mt-4;
-}
-
-.merchant-receipt__details-total dt,
-.merchant-receipt__details-total dd {
-  @apply text-base font-semibold text-[#0a0a0a];
-}
-
-.merchant-receipt__footnote {
-  @apply border-t border-[#eef0f3] bg-[#fafbfc] px-6 py-5 text-center text-sm leading-relaxed text-[#72747c] sm:px-8;
-}
-
 @media print {
   .no-print,
   .checkout-footer {
     display: none !important;
   }
 
+  .checkout-phase-enter {
+    animation: none;
+  }
+
   .checkout-shell {
     min-height: auto !important;
     padding-bottom: 0 !important;
     background: #fff !important;
-  }
-
-  .merchant-receipt__sheet {
-    box-shadow: none;
-  }
-
-  .merchant-receipt__footnote {
-    background: #fff;
   }
 }
 

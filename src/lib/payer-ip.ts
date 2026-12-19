@@ -1,4 +1,4 @@
-export const PAYER_IP_HEADER = "payerIP";
+export const PAYER_IP_HEADER = "payer-ip";
 
 /**
  * Payer's IP as seen by the hosting proxy, as a header for backend calls.

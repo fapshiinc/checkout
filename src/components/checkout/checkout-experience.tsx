@@ -28,6 +28,7 @@ import {
 import { useLocale, useTranslations, type Locale } from "@/lib/translations";
 import type { MerchantCheckoutAppearance } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { RememberCheckbox, SavedDetailsNote } from "@/components/checkout/checkout-remember";
 
 export type CheckoutPhase =
   | "idle"
@@ -97,6 +98,12 @@ export interface CheckoutExperienceProps {
   previewMode?: boolean;
   /** iframe embed: avoid min-h-screen clipping. */
   embed?: boolean;
+  /** "Remember my details on this device" (live page only; left out in previews). */
+  remember?: boolean;
+  onRememberChange?: (remember: boolean) => void;
+  /** The form was filled in from this device: shows "Not you? Clear". */
+  usingSaved?: boolean;
+  onClearSaved?: () => void;
 }
 
 export function CheckoutExperience({
@@ -133,6 +140,10 @@ export function CheckoutExperience({
   smsSubmitting = false,
   showLocaleToggle = true,
   previewMode = false,
+  remember = true,
+  onRememberChange,
+  usingSaved = false,
+  onClearSaved,
 }: CheckoutExperienceProps) {
   const t = useTranslations("merchantCheckout");
   const { locale: activeLocale } = useLocale();
@@ -285,6 +296,11 @@ export function CheckoutExperience({
                 }}
               >
                 <h1 className="text-xl font-semibold tracking-tight">{t("payHeading")}</h1>
+                {usingSaved && onClearSaved ? (
+                  <div className="mt-1">
+                    <SavedDetailsNote onClear={onClearSaved} />
+                  </div>
+                ) : null}
 
                 <fieldset
                   disabled={submitting}
@@ -384,7 +400,12 @@ export function CheckoutExperience({
                   )}
                 </fieldset>
 
-                <div className="mt-7 space-y-3">
+                {onRememberChange ? (
+                  <div className="mt-6">
+                    <RememberCheckbox checked={remember} onChange={onRememberChange} hint={t("rememberHint")} />
+                  </div>
+                ) : null}
+                <div className={onRememberChange ? "mt-6 space-y-3" : "mt-7 space-y-3"}>
                   {error ? <CheckoutInlineAlert message={error} /> : null}
                   <CheckoutPayButton
                     type="submit"

@@ -14,13 +14,14 @@ import {
   TooManyAttemptsError,
 } from "@/lib/api";
 import type { CheckoutApiEnvironment } from "@/lib/checkout-api-environment";
-import { toPaymentPhone } from "@/lib/phone";
+import { formatCheckoutPhoneInput, getMobileMoneyProvider, toPaymentPhone } from "@/lib/phone";
 import type { MerchantCheckoutSession } from "@/lib/types";
 import { merchantReceiptPagePath } from "@/lib/merchant-receipt";
 import { stashReceiptLogo } from "@/lib/receipt-logo-storage";
 import { resolveMerchantSuccessRedirect } from "@/lib/merchant-redirect";
 import { useTranslations } from "@/lib/translations";
 import { resolveImageUrl } from "@/lib/utils";
+import { clearSavedDetails, loadSavedDetails, saveDetails } from "@/lib/saved-details";
 
 function initialPhase(status: string): CheckoutPhase {
   if (status === "PENDING") return "prompt";
@@ -56,6 +57,38 @@ export function MerchantCheckoutPage({
     }
   }, [session.payerEmail, session.payerName]);
   const [phone, setPhone] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [usingSaved, setUsingSaved] = useState(false);
+
+  // Fill what the merchant didn't provide from the last payment on this device.
+  useEffect(() => {
+    const saved = loadSavedDetails();
+    if (!saved) return;
+    let filled = false;
+    if (saved.clientPhone && getMobileMoneyProvider(formatCheckoutPhoneInput(saved.clientPhone))) {
+      setPhone((p) => p || formatCheckoutPhoneInput(saved.clientPhone!));
+      filled = true;
+    }
+    if (saved.clientEmail && !session.payerEmail?.trim()) {
+      setEmail((e) => e || saved.clientEmail!);
+      filled = true;
+    }
+    if (saved.clientName && !session.payerName?.trim()) {
+      setName((n) => n || saved.clientName!);
+      filled = true;
+    }
+    setUsingSaved(filled);
+    // Only once, on the first render of the link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const clearSaved = () => {
+    clearSavedDetails();
+    setUsingSaved(false);
+    setPhone("");
+    if (!session.payerEmail?.trim()) setEmail("");
+    if (!session.payerName?.trim()) setName("");
+  };
   const [smsCode, setSmsCode] = useState("");
   const [pollWallet, setPollWallet] = useState<string | undefined>();
   const [redirectCountdown, setRedirectCountdown] = useState(5);
@@ -165,6 +198,16 @@ export function MerchantCheckoutPage({
     try {
       const payerEmail = session.payerEmail?.trim() || email.trim();
       const clientName = session.payerName?.trim() || name.trim() || "Customer";
+      if (remember) {
+        saveDetails({
+          clientPhone: formatCheckoutPhoneInput(phone),
+          // Only what the payer typed, not what the merchant filled in for them.
+          clientEmail: session.payerEmail?.trim() ? undefined : email,
+          clientName: session.payerName?.trim() ? undefined : name,
+        });
+      } else {
+        clearSavedDetails();
+      }
       const res = await payMerchantWithMomo(
         {
           transferId: session.transferId,
@@ -253,6 +296,10 @@ export function MerchantCheckoutPage({
       onCheckAgain={() => setPhase("prompt")}
       receiptHref={receiptHref}
       smsSubmitting={smsSubmitting}
+      remember={remember}
+      onRememberChange={setRemember}
+      usingSaved={usingSaved}
+      onClearSaved={clearSaved}
     />
   );
 }

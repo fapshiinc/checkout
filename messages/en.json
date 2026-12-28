@@ -209,6 +209,10 @@
     "linkExpiredHelp": "If you already paid, check your email or contact the merchant.",
     "createdAt": "Created {date} · {time}",
     "walletMtn": "MTN MoMo",
-    "walletOrange": "Orange Money"
+    "walletOrange": "Orange Money",
+    "savedFilled": "Filled in from your last payment on this device.",
+    "savedClear": "Not you? Clear",
+    "rememberLabel": "Remember my details on this device",
+    "rememberHint": "Next time your email, number and name are filled in. Turn off on a shared phone or computer."
   }
 }

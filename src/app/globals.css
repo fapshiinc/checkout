@@ -231,7 +231,7 @@ body {
 }
 
 .checkout-footer {
-  @apply fixed bottom-0 left-0 right-0 z-20 w-full border-t border-[#f3f4f6] bg-white/95 backdrop-blur-sm;
+  @apply fixed bottom-0 left-0 right-0 z-20 w-full bg-white/95 backdrop-blur-sm;
   padding-top: 0.75rem;
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
